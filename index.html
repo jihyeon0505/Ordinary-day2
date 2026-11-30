@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오늘의 한 줄 — 감성 밤하늘 일기장</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 감성적인 명조체(Nanum Myeongjo) 및 깔끔한 본문체(Inter, Noto Sans KR) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Nanum+Myeongjo:wght@400;700;800&family=Noto+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['"Nanum Myeongjo"', 'serif'],
+                        sans: ['"Noto Sans KR"', '"Inter"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 첨부 이미지의 깊은 밤하늘 그라데이션 및 오묘한 성운 느낌 구현 */
+        body {
+            background: linear-gradient(180deg, #171D34 0%, #232C4B 48%, #343C5E 100%);
+            min-height: 100vh;
+        }
+        .nebula-teal {
+            background: radial-gradient(circle, rgba(38, 132, 138, 0.36) 0%, rgba(38, 132, 138, 0.08) 45%, rgba(23, 29, 52, 0) 72%);
+        }
+        .nebula-blue {
+            background: radial-gradient(circle, rgba(46, 114, 168, 0.34) 0%, rgba(46, 114, 168, 0.06) 50%, rgba(23, 29, 52, 0) 75%);
+        }
+        /* 반짝이는 별 애니메이션 */
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.35; transform: scale(0.9); }
+            50% { opacity: 1; transform: scale(1.22); }
+        }
+        @keyframes floatStar {
+            0%, 100% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(-5px) scale(1.08); }
+        }
+        .ambient-star {
+            animation: twinkle var(--duration, 3.5s) ease-in-out infinite;
+            animation-delay: var(--delay, 0s);
+        }
+        .diary-star {
+            animation: floatStar 4s ease-in-out infinite;
+            animation-delay: var(--delay, 0s);
+            transition: transform 0.25s ease, filter 0.25s ease;
+        }
+        .diary-star:hover {
+            transform: scale(1.45) !important;
+            filter: drop-shadow(0 0 12px rgba(253, 224, 71, 0.95));
+            z-index: 30;
+        }
+        /* 부드러운 페이드인 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(20, 25, 45, 0.4); }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 9999px; }
+        /* 밤하늘 전용 모드일 때 별 영역 확장 */
+        .sky-fullscreen {
+            height: calc(100vh - 88px) !important;
+        }
+    </style>
+</head>
+<body class="text-slate-100 font-sans antialiased min-h-screen flex flex-col items-center selection:bg-amber-300 selection:text-slate-900 overflow-x-hidden">
+
+    <!-- 밤하늘 배경 장식 레이어 (성운 + 기본 배경 별들) -->
+    <div id="nightSkyLayer" class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <!-- 우측 상단 청록색 성운 -->
+        <div class="nebula-teal absolute -top-20 -right-20 w-80 h-80 sm:w-[500px] sm:h-[500px] rounded-full blur-2xl"></div>
+        <!-- 좌측 중단 푸른빛 성운 -->
+        <div class="nebula-blue absolute top-1/4 -left-24 w-72 h-72 sm:w-[450px] sm:h-[450px] rounded-full blur-2xl"></div>
+        <!-- 기본 배경 작은 별들이 렌더링될 공간 -->
+        <div id="ambientStarsContainer" class="absolute inset-0"></div>
+    </div>
+
+    <!-- 작성한 일기가 반짝이는 별이 되어 떠다니는 인터랙티브 하늘 영역 -->
+    <div id="diaryStarsSky" class="relative w-full max-w-4xl h-44 sm:h-52 z-10 overflow-visible pointer-events-none transition-all duration-500">
+        <!-- 상단 좌측 별 카운터 뱃지 -->
+        <div class="pointer-events-auto absolute top-4 left-4 sm:left-6 flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/15 px-3.5 py-1.5 rounded-full shadow-lg z-20">
+            <span class="text-amber-300 text-sm drop-shadow">⭐</span>
+            <span id="skyStarCount" class="text-xs sm:text-sm font-bold text-white tracking-wide">0</span>
+            <span class="text-[11px] text-slate-300">개의 별이 빛나는 중</span>
+        </div>
+
+        <!-- 밤하늘 전용 모드일 때만 보이는 감성 안내 문구 -->
+        <div id="skyModeBanner" class="hidden pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 text-center w-full px-4 z-10 fade-in">
+            <p class="font-serif text-base sm:text-lg text-amber-100/90 drop-shadow">반짝이는 별을 클릭해 그날의 마음을 읽어보세요</p>
+        </div>
+
+        <!-- 일기 별들이 동적으로 배치되는 컨테이너 -->
+        <div id="diaryStarsContainer" class="w-full h-full relative pointer-events-auto"></div>
+
+        <!-- 밤하늘 전용 모드 하단 감성 말풍선 -->
+        <div id="skyWhisperBox" class="hidden pointer-events-auto absolute bottom-8 left-1/2 -translate-x-1/2 max-w-xs sm:max-w-md w-[90%] text-center z-20 fade-in">
+            <div class="inline-block bg-white/10 backdrop-blur-md border border-white/15 px-5 py-3 rounded-2xl shadow-xl">
+                <p id="skyWhisperText" class="text-xs sm:text-sm text-slate-200 font-light">오늘따라 밤하늘의 별빛이 유난히 다정하지 않아?</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 하단 밤하늘 언덕 실루엣 장식 -->
+    <div id="hillSilhouette" class="fixed bottom-14 inset-x-0 pointer-events-none z-0 opacity-65">
+        <svg viewBox="0 0 1440 90" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-12 sm:h-16 preserve-3d" preserveAspectRatio="none">
+            <path d="M0 45C320 15 620 65 960 35C1180 18 1340 30 1440 42V90H0V45Z" fill="#0B0E1A"/>
+        </svg>
+    </div>
+
+    <!-- 메인 컨테이너 (하단 내비게이션 바 여백 확보) -->
+    <div id="mainContentContainer" class="relative z-10 w-full max-w-2xl px-4 sm:px-6 pb-28 flex-1 flex flex-col">
+        
+        <!-- 헤더 영역 -->
+        <header id="appHeader" class="text-center mb-6 sm:mb-8">
+            <p id="todayDateDisplay" class="text-xs sm:text-sm tracking-widest text-amber-200/90 font-medium uppercase mb-1.5">
+                2026년 11월 30일 월요일
+            </p>
+            <h1 class="font-serif text-2xl sm:text-3xl font-bold text-white tracking-tight drop-shadow">
+                오늘의 감동적인 한 줄
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-300 mt-2 font-light">
+                하루의 끝, 밤하늘에 별 하나를 띄우듯 소중한 문장을 남겨보세요.
+            </p>
+        </header>
+
+        <!-- [뷰 1] 일기 작성 카드 (초기 진입 화면) -->
+        <section id="writeSection" class="bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-5 sm:p-7 shadow-xl mb-6 transition-all hover:border-white/25 fade-in">
+            <form id="diaryForm" class="space-y-5">
+                
+                <!-- 오늘의 날씨 선택 -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-2">오늘의 날씨</label>
+                    <div class="flex flex-wrap gap-2" id="weatherSelector">
+                        <button type="button" data-weather="맑음" data-wemoji="☀️" class="weather-btn active px-3 py-1.5 rounded-full text-xs border border-amber-300/80 bg-amber-300/20 text-amber-100 transition-all flex items-center gap-1 cursor-pointer">
+                            <span>☀️</span> 맑음
+                        </button>
+                        <button type="button" data-weather="구름조금" data-wemoji="⛅" class="weather-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1 cursor-pointer">
+                            <span>⛅</span> 구름조금
+                        </button>
+                        <button type="button" data-weather="흐림" data-wemoji="☁️" class="weather-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1 cursor-pointer">
+                            <span>☁️</span> 흐림
+                        </button>
+                        <button type="button" data-weather="비" data-wemoji="🌧️" class="weather-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1 cursor-pointer">
+                            <span>🌧️</span> 비
+                        </button>
+                        <button type="button" data-weather="눈" data-wemoji="❄️" class="weather-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1 cursor-pointer">
+                            <span>❄️</span> 눈
+                        </button>
+                        <button type="button" data-weather="선선한 바람" data-wemoji="🍃" class="weather-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1 cursor-pointer">
+                            <span>🍃</span> 선선한 바람
+                        </button>
+                        <button type="button" data-weather="별이 빛나는 밤" data-wemoji="🌌" class="weather-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1 cursor-pointer">
+                            <span>🌌</span> 별밤
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 감정/분위기 선택 (다양한 10가지 감정) -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-2">오늘의 마음 온도</label>
+                    <div class="flex flex-wrap gap-2" id="moodSelector">
+                        <button type="button" data-mood="따뜻함" data-emoji="☕" class="mood-btn active px-3 py-1.5 rounded-full text-xs border border-amber-300/80 bg-amber-300/25 text-amber-100 transition-all flex items-center gap-1.5 shadow-xs cursor-pointer">
+                            <span>☕</span> 따뜻한 위로
+                        </button>
+                        <button type="button" data-mood="설렘" data-emoji="🌸" class="mood-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <span>🌸</span> 잔잔한 설렘
+                        </button>
+                        <button type="button" data-mood="감사" data-emoji="✨" class="mood-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <span>✨</span> 작은 감사
+                        </button>
+                        <button type="button" data-mood="새벽감성" data-emoji="🌙" class="mood-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <span>🌙</span> 깊은 사색
+                        </button>
+                        <button type="button" data-mood="다짐" data-emoji="🌱" class="mood-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <span>🌱</span> 조용한 다짐
+                        </button>
+                        <button type="button" data-mood="기쁨" data-emoji="🎈" class="mood-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <span>🎈</span> 벅찬 기쁨
+                        </button>
+                        <button type="button" data-mood="평온" data-emoji="🌊" class="mood-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <span>🌊</span> 고요한 평온
+                        </button>
+                        <button type="button" data-mood="그리움" data-emoji="🍂" class="mood-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <span>🍂</span> 아련한 그리움
+                        </button>
+                        <button type="button" data-mood="울컥함" data-emoji="💧" class="mood-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <span>💧</span> 뭉클한 감동
+                        </button>
+                        <button type="button" data-mood="후련함" data-emoji="🕊️" class="mood-btn px-3 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 text-slate-300 hover:border-white/35 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <span>🕊️</span> 가벼운 후련함
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 한 줄 입력 영역 -->
+                <div class="relative">
+                    <label for="lineInput" class="sr-only">감동적인 한 줄 입력</label>
+                    <textarea 
+                        id="lineInput" 
+                        rows="3" 
+                        maxlength="120"
+                        placeholder="오늘 마음을 울린 문장, 혹은 나에게 건네고 싶은 한 마디를 적어보세요. 저장하면 밤하늘의 별이 됩니다."
+                        class="w-full bg-slate-900/45 border border-white/15 rounded-2xl p-4 font-serif text-base sm:text-lg text-white placeholder:text-slate-400 placeholder:font-sans placeholder:text-sm focus:outline-none focus:border-amber-300/70 focus:bg-slate-900/65 transition-all resize-none leading-relaxed"
+                    ></textarea>
+                    <div class="flex justify-between items-center mt-2 px-1">
+                        <span class="text-[11px] text-slate-400">저장 후 밤하늘의 별자리 화면으로 이동합니다</span>
+                        <span id="charCount" class="text-xs font-medium text-slate-300">0 / 120</span>
+                    </div>
+                </div>
+
+                <!-- 저장 버튼 -->
+                <div class="flex justify-end">
+                    <button 
+                        type="submit" 
+                        class="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-amber-300 to-amber-200 hover:from-amber-200 hover:to-white text-slate-950 font-bold text-sm rounded-2xl shadow-lg shadow-amber-300/15 transition-all transform active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <span>✦</span>
+                        오늘의 한 줄 별 띄우기
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- [뷰 2] 한 달별 감정 보관함 섹션 (통계 아이콘 클릭 시 표시) -->
+        <section id="statsSection" class="hidden bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-5 sm:p-6 shadow-xl mb-6 fade-in">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="font-serif text-lg font-bold text-white flex items-center gap-2">
+                        <span>🪐</span> 월별 감정 보관함
+                    </h2>
+                    <p class="text-xs text-slate-300 mt-0.5">한 달 동안 밤하늘을 채운 마음의 기록들을 모아봅니다.</p>
+                </div>
+                <!-- 월 선택 드롭다운 -->
+                <select id="monthSelector" class="bg-slate-900/70 border border-white/20 text-amber-100 text-xs rounded-xl px-3.5 py-2 focus:outline-none focus:border-amber-300 cursor-pointer">
+                    <!-- 자바스크립트로 월 목록 자동 생성 -->
+                </select>
+            </div>
+
+            <!-- 선택된 달의 감정 요약 카드 그리드 -->
+            <div id="monthlyMoodSummary" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <!-- 자바스크립트로 감정별 카운트 렌더링 -->
+            </div>
+        </section>
+
+        <!-- [뷰 3] 기록된 일기 리스트 섹션 (달별로 모아서 일기 보기 아이콘 클릭 시 표시) -->
+        <section id="listSection" class="hidden space-y-4 fade-in">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2 pb-3 border-b border-white/15">
+                <div class="flex items-center gap-2">
+                    <h2 class="font-serif text-lg font-bold text-white">달별 마음의 기록</h2>
+                    <span id="totalCountBadge" class="px-2.5 py-0.5 bg-amber-300/20 text-amber-200 text-xs font-bold rounded-full">0</span>
+                </div>
+                
+                <div class="flex items-center gap-2">
+                    <!-- 달별 필터 -->
+                    <select id="listMonthFilter" class="bg-slate-900/70 border border-white/20 text-amber-100 text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:border-amber-300 cursor-pointer">
+                        <option value="ALL">전체 기간</option>
+                    </select>
+
+                    <!-- 감정 필터 -->
+                    <select id="filterMood" class="bg-slate-900/70 border border-white/20 text-slate-200 text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:border-amber-300 cursor-pointer">
+                        <option value="ALL">모든 마음 보기</option>
+                        <option value="따뜻함">☕ 따뜻한 위로</option>
+                        <option value="설렘">🌸 잔잔한 설렘</option>
+                        <option value="감사">✨ 작은 감사</option>
+                        <option value="새벽감성">🌙 깊은 사색</option>
+                        <option value="다짐">🌱 조용한 다짐</option>
+                        <option value="기쁨">🎈 벅찬 기쁨</option>
+                        <option value="평온">🌊 고요한 평온</option>
+                        <option value="그리움">🍂 아련한 그리움</option>
+                        <option value="울컥함">💧 뭉클한 감동</option>
+                        <option value="후련함">🕊️ 가벼운 후련함</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 일기 카드들이 렌더링될 컨테이너 -->
+            <div id="diaryList" class="space-y-4">
+                <!-- 자바스크립트로 동적 생성 -->
+            </div>
+
+            <!-- 기록이 없을 때 표시될 빈 상태 화면 -->
+            <div id="emptyState" class="hidden text-center py-14 px-4 bg-white/5 rounded-3xl border border-dashed border-white/15">
+                <div class="text-3xl mb-3">🌠</div>
+                <p class="font-serif text-base text-white mb-1">해당 조건에 떠오른 별이 없습니다.</p>
+                <p class="text-xs text-slate-300">다른 달을 선택하거나 오늘의 감동을 새로 적어보세요.</p>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- 하단 5개 기능 아이콘 내비게이션 바 -->
+    <nav aria-label="하단 기능 메뉴" class="fixed bottom-0 inset-x-0 z-30 bg-[#0B0E1A]/90 backdrop-blur-md border-t border-white/10 px-4 py-2.5">
+        <div class="max-w-lg mx-auto flex items-center justify-around relative">
+            
+            <!-- 1. 밤하늘 별자리 감상 모드 -->
+            <button type="button" id="navSkyBtn" onclick="switchView('SKY')" class="nav-item flex flex-col items-center gap-1 p-2 rounded-xl text-slate-400 hover:text-amber-200 transition-colors cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+                </svg>
+                <span class="text-[10px] font-medium">밤하늘</span>
+            </button>
+
+            <!-- 2. 월별 감정 통계 보기 -->
+            <button type="button" id="navStatsBtn" onclick="switchView('STATS')" class="nav-item flex flex-col items-center gap-1 p-2 rounded-xl text-slate-400 hover:text-amber-200 transition-colors cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                </svg>
+                <span class="text-[10px] font-medium">감정통계</span>
+            </button>
+
+            <!-- 3. 중앙 메인 플러스(+) 버튼: 일기 쓰기 -->
+            <button type="button" id="navWriteBtn" onclick="switchView('WRITE')" aria-label="오늘의 일기 쓰기" class="nav-item -mt-7 w-14 h-14 rounded-full bg-gradient-to-tr from-amber-300 to-amber-200 text-slate-950 shadow-lg shadow-amber-300/30 border-4 border-[#0B0E1A] flex items-center justify-center transform hover:scale-105 active:scale-95 transition-all cursor-pointer">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+            </button>
+
+            <!-- 4. 달별로 모아서 일기 보기 -->
+            <button type="button" id="navListBtn" onclick="switchView('LIST')" class="nav-item flex flex-col items-center gap-1 p-2 rounded-xl text-slate-400 hover:text-amber-200 transition-colors cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+                </svg>
+                <span class="text-[10px] font-medium">달별일기</span>
+            </button>
+
+            <!-- 5. 랜덤 별빛 꺼내보기 -->
+            <button type="button" id="navRandomBtn" onclick="openRandomStar()" class="nav-item flex flex-col items-center gap-1 p-2 rounded-xl text-slate-400 hover:text-amber-200 transition-colors cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
+                </svg>
+                <span class="text-[10px] font-medium">별빛뽑기</span>
+            </button>
+
+        </div>
+    </nav>
+
+    <!-- 별 상세 보기 모달 -->
+    <div id="starModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="bg-[#1C233D] border border-amber-200/30 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative fade-in">
+            <button type="button" id="closeStarModalBtn" class="absolute top-4 right-4 text-slate-400 hover:text-white p-1.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer" title="닫기">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <div class="flex items-center gap-2 text-amber-300 text-xs font-medium mb-3">
+                <span>✦ 밤하늘에 띄운 기억의 별</span>
+            </div>
+            <div id="starModalBadges" class="flex flex-wrap items-center gap-2 mb-4"></div>
+            <blockquote id="starModalContent" class="font-serif text-lg sm:text-xl text-white leading-relaxed mb-5 break-keep"></blockquote>
+            <div class="flex items-center justify-between pt-3 border-t border-white/10 text-xs text-slate-400">
+                <span id="starModalDate"></span>
+                <button type="button" id="starModalCopyBtn" class="text-amber-200 hover:text-amber-100 font-medium flex items-center gap-1 cursor-pointer">
+                    문장 복사하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 커스텀 알림 토스트 (alert 대체) -->
+    <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-2">
+        <div class="bg-slate-900/95 border border-amber-300/30 text-amber-100 text-xs sm:text-sm px-5 py-3 rounded-full shadow-xl flex items-center gap-2">
+            <span id="toastIcon">✨</span>
+            <span id="toastMessage">메시지</span>
+        </div>
+    </div>
+
+    <!-- 삭제 확인 모달 (confirm 대체) -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="bg-[#1C233D] border border-white/15 rounded-3xl max-w-sm w-full p-6 shadow-2xl transform transition-all">
+            <h3 class="font-serif text-lg font-bold text-white mb-2">이 별빛을 지울까요?</h3>
+            <p class="text-sm text-slate-300 mb-6 leading-relaxed">밤하늘에서 사라진 기록은 다시 되돌릴 수 없습니다.</p>
+            <div class="flex justify-end gap-2.5">
+                <button type="button" id="cancelDeleteBtn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/10 transition-colors cursor-pointer">
+                    취소
+                </button>
+                <button type="button" id="confirmDeleteBtn" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-500 hover:bg-rose-600 text-white transition-colors shadow-xs cursor-pointer">
+                    지우기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. 상태 관리 및 초기 데이터 ---
+        const STORAGE_KEY = 'emotional_one_line_diary_v1';
+        let diaries = [];
+        let selectedMood = { mood: '따뜻함', emoji: '☕' };
+        let selectedWeather = { weather: '맑음', wemoji: '☀️' };
+        let pendingDeleteId = null;
+        let currentModalContent = '';
+        let currentView = 'WRITE'; // 'WRITE' | 'SKY' | 'STATS' | 'LIST'
+
+        // 10가지 감정 메타데이터 정의
+        const ALL_MOODS = [
+            { mood: '따뜻함', label: '따뜻한 위로', emoji: '☕' },
+            { mood: '설렘', label: '잔잔한 설렘', emoji: '🌸' },
+            { mood: '감사', label: '작은 감사', emoji: '✨' },
+            { mood: '새벽감성', label: '깊은 사색', emoji: '🌙' },
+            { mood: '다짐', label: '조용한 다짐', emoji: '🌱' },
+            { mood: '기쁨', label: '벅찬 기쁨', emoji: '🎈' },
+            { mood: '평온', label: '고요한 평온', emoji: '🌊' },
+            { mood: '그리움', label: '아련한 그리움', emoji: '🍂' },
+            { mood: '울컥함', label: '뭉클한 감동', emoji: '💧' },
+            { mood: '후련함', label: '가벼운 후련함', emoji: '🕊️' }
+        ];
+
+        // 밤하늘 전용 모드 감성 대사 목록
+        const SKY_WHISPERS = [
+            "오늘따라 밤하늘의 별빛이 유난히 다정하지 않아?",
+            "네가 적어둔 마음들이 모여 작은 은하수가 되었어.",
+            "힘들었던 날의 기록도 밤하늘에선 이렇게 반짝이는 별이 돼.",
+            "별 하나를 눌러 그날의 온기를 다시 꺼내어 봐.",
+            "오늘 하루도 조용히 빛나느라 정말 고생 많았어."
+        ];
+
+        // 첫 방문 사용자를 위한 감성 샘플 데이터
+        const SAMPLE_ENTRIES = [
+            {
+                id: 'sample-1',
+                date: '2026. 11. 30 (월)',
+                yearMonth: '2026-11',
+                mood: '따뜻함',
+                emoji: '☕',
+                weather: '선선한 바람',
+                wemoji: '🍃',
+                content: '오늘 건넨 다정한 말 한마디가 누군가의 긴 하루를 버티게 하는 작은 등불이 되었기를.',
+                createdAt: Date.now() - 100000
+            },
+            {
+                id: 'sample-2',
+                date: '2026. 11. 29 (일)',
+                yearMonth: '2026-11',
+                mood: '감사',
+                emoji: '✨',
+                weather: '별이 빛나는 밤',
+                wemoji: '🌌',
+                content: '특별한 일이 없어도 무사히 하루를 마치고 이불 속에 눕는 이 평온함에 감사하다.',
+                createdAt: Date.now() - 86400000
+            },
+            {
+                id: 'sample-3',
+                date: '2026. 10. 24 (토)',
+                yearMonth: '2026-10',
+                mood: '평온',
+                emoji: '🌊',
+                weather: '맑음',
+                wemoji: '☀️',
+                content: '천천히 걸어도 괜찮다. 멈추지만 않는다면 결국 내가 원하는 계절에 닿을 테니까.',
+                createdAt: Date.now() - 86400000 * 37
+            }
+        ];
+
+        // --- 2. DOM 요소 참조 ---
+        const todayDateDisplay = document.getElementById('todayDateDisplay');
+        const diaryForm = document.getElementById('diaryForm');
+        const lineInput = document.getElementById('lineInput');
+        const charCount = document.getElementById('charCount');
+        const moodBtns = document.querySelectorAll('.mood-btn');
+        const weatherBtns = document.querySelectorAll('.weather-btn');
+        
+        // 뷰 전환 관련 DOM
+        const diaryStarsSky = document.getElementById('diaryStarsSky');
+        const skyModeBanner = document.getElementById('skyModeBanner');
+        const skyWhisperBox = document.getElementById('skyWhisperBox');
+        const skyWhisperText = document.getElementById('skyWhisperText');
+        const mainContentContainer = document.getElementById('mainContentContainer');
+        const appHeader = document.getElementById('appHeader');
+        const writeSection = document.getElementById('writeSection');
+        const statsSection = document.getElementById('statsSection');
+        const listSection = document.getElementById('listSection');
+
+        // 내비게이션 버튼 DOM
+        const navSkyBtn = document.getElementById('navSkyBtn');
+        const navStatsBtn = document.getElementById('navStatsBtn');
+        const navWriteBtn = document.getElementById('navWriteBtn');
+        const navListBtn = document.getElementById('navListBtn');
+
+        // 리스트 및 통계 DOM
+        const diaryList = document.getElementById('diaryList');
+        const emptyState = document.getElementById('emptyState');
+        const totalCountBadge = document.getElementById('totalCountBadge');
+        const filterMood = document.getElementById('filterMood');
+        const listMonthFilter = document.getElementById('listMonthFilter');
+        const monthSelector = document.getElementById('monthSelector');
+        const monthlyMoodSummary = document.getElementById('monthlyMoodSummary');
+        
+        // 밤하늘 및 별 모달 요소
+        const ambientStarsContainer = document.getElementById('ambientStarsContainer');
+        const diaryStarsContainer = document.getElementById('diaryStarsContainer');
+        const skyStarCount = document.getElementById('skyStarCount');
+        const starModal = document.getElementById('starModal');
+        const closeStarModalBtn = document.getElementById('closeStarModalBtn');
+        const starModalBadges = document.getElementById('starModalBadges');
+        const starModalContent = document.getElementById('starModalContent');
+        const starModalDate = document.getElementById('starModalDate');
+        const starModalCopyBtn = document.getElementById('starModalCopyBtn');
+
+        // 토스트 및 삭제 모달 요소
+        const toast = document.getElementById('toast');
+        const toastIcon = document.getElementById('toastIcon');
+        const toastMessage = document.getElementById('toastMessage');
+        const deleteModal = document.getElementById('deleteModal');
+        const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+        const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+
+        // --- 3. 유틸리티 함수 ---
+        function formatKoreanDate(dateObj = new Date()) {
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            const year = dateObj.getFullYear();
+            const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const day = String(dateObj.getDate()).padStart(2, '0');
+            const dayName = days[dateObj.getDay()];
+            return `${year}. ${month}. ${day} (${dayName})`;
+        }
+
+        function getYearMonth(dateObj = new Date()) {
+            const year = dateObj.getFullYear();
+            const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+            return `${year}-${month}`;
+        }
+
+        function formatYearMonthLabel(ym) {
+            if (!ym || !ym.includes('-')) return ym;
+            const [y, m] = ym.split('-');
+            return `${y}년 ${parseInt(m, 10)}월`;
+        }
+
+        function setHeaderDate() {
+            const now = new Date();
+            const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+            todayDateDisplay.textContent = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 ${days[now.getDay()]}`;
+        }
+
+        let toastTimer;
+        function showToast(message, icon = '✨') {
+            toastMessage.textContent = message;
+            toastIcon.textContent = icon;
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 2600);
+        }
+
+        function copyToClipboard(text) {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast('문장이 클립보드에 복사되었습니다.', '📋');
+            } catch (err) {
+                showToast('복사에 실패했습니다.', '⚠️');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // --- 4. 화면 전환 (WRITE / SKY / STATS / LIST) ---
+        function switchView(viewName) {
+            currentView = viewName;
+
+            // 내비게이션 아이콘 활성화 표시 초기화
+            [navSkyBtn, navStatsBtn, navListBtn].forEach(btn => {
+                btn.classList.remove('text-amber-300');
+                btn.classList.add('text-slate-400');
+            });
+
+            if (viewName === 'SKY') {
+                // 밤하늘 전용 모드: 내가 쓴 별들만 가득 보이게 전환
+                diaryStarsSky.classList.add('sky-fullscreen');
+                skyModeBanner.classList.remove('hidden');
+                skyWhisperBox.classList.remove('hidden');
+                skyWhisperText.textContent = SKY_WHISPERS[Math.floor(Math.random() * SKY_WHISPERS.length)];
+
+                mainContentContainer.classList.add('hidden');
+                navSkyBtn.classList.remove('text-slate-400');
+                navSkyBtn.classList.add('text-amber-300');
+            } else {
+                // 일반 카드 모드 복귀
+                diaryStarsSky.classList.remove('sky-fullscreen');
+                skyModeBanner.classList.add('hidden');
+                skyWhisperBox.classList.add('hidden');
+                mainContentContainer.classList.remove('hidden');
+
+                writeSection.classList.add('hidden');
+                statsSection.classList.add('hidden');
+                listSection.classList.add('hidden');
+
+                if (viewName === 'WRITE') {
+                    appHeader.classList.remove('hidden');
+                    writeSection.classList.remove('hidden');
+                } else if (viewName === 'STATS') {
+                    appHeader.classList.add('hidden');
+                    statsSection.classList.remove('hidden');
+                    navStatsBtn.classList.remove('text-slate-400');
+                    navStatsBtn.classList.add('text-amber-300');
+                    renderMonthlyArchive();
+                } else if (viewName === 'LIST') {
+                    appHeader.classList.add('hidden');
+                    listSection.classList.remove('hidden');
+                    navListBtn.classList.remove('text-slate-400');
+                    navListBtn.classList.add('text-amber-300');
+                    renderDiaries();
+                }
+            }
+
+            // 화면 높이가 바뀌었으므로 별 좌표 재배치
+            renderDiaryStars();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // --- 5. 밤하늘 배경 별 & 일기 별 렌더링 ---
+        function renderAmbientStars() {
+            ambientStarsContainer.innerHTML = '';
+            const count = 55;
+            for (let i = 0; i < count; i++) {
+                const star = document.createElement('div');
+                const size = Math.random() > 0.78 ? 3 : (Math.random() > 0.4 ? 2 : 1.5);
+                const x = Math.random() * 100;
+                const y = Math.random() * 88;
+                const duration = (2.5 + Math.random() * 4).toFixed(1);
+                const delay = (Math.random() * 4).toFixed(1);
+
+                star.className = 'ambient-star absolute rounded-full bg-white';
+                star.style.width = `${size}px`;
+                star.style.height = `${size}px`;
+                star.style.left = `${x}%`;
+                star.style.top = `${y}%`;
+                star.style.setProperty('--duration', `${duration}s`);
+                star.style.setProperty('--delay', `${delay}s`);
+                ambientStarsContainer.appendChild(star);
+            }
+        }
+
+        function getStarCoordinates(id, index, isFullscreen) {
+            let hash = 0;
+            const str = String(id) + index;
+            for (let i = 0; i < str.length; i++) {
+                hash = ((hash << 5) - hash) + str.charCodeAt(i);
+                hash |= 0;
+            }
+            const absHash = Math.abs(hash);
+            const x = 8 + (absHash % 84);
+            const minY = isFullscreen ? 20 : 24;
+            const spanY = isFullscreen ? 56 : 58;
+            const y = minY + ((absHash >> 4) % spanY);
+            return { x, y };
+        }
+
+        function renderDiaryStars() {
+            diaryStarsContainer.innerHTML = '';
+            skyStarCount.textContent = diaries.length;
+            const isFullscreen = currentView === 'SKY';
+
+            diaries.forEach((item, idx) => {
+                const { x, y } = getStarCoordinates(item.id, idx, isFullscreen);
+                const starBtn = document.createElement('button');
+                starBtn.type = 'button';
+                starBtn.className = 'diary-star absolute flex flex-col items-center group cursor-pointer focus:outline-none';
+                starBtn.style.left = `${x}%`;
+                starBtn.style.top = `${y}%`;
+                starBtn.style.setProperty('--delay', `${(idx * 0.45) % 3}s`);
+                starBtn.setAttribute('aria-label', `${item.date} 일기 별 보기`);
+
+                starBtn.innerHTML = `
+                    <span class="text-amber-200 text-lg sm:text-xl drop-shadow-[0_0_8px_rgba(253,224,71,0.85)]">✦</span>
+                    <span class="mt-0.5 px-2 py-0.5 rounded-full bg-slate-950/85 border border-amber-200/30 text-[10px] text-amber-100 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-md">
+                        ${escapeHTML(item.date.slice(0, 12))} · ${item.emoji}
+                    </span>
+                `;
+
+                starBtn.addEventListener('click', () => openStarModal(item));
+                diaryStarsContainer.appendChild(starBtn);
+            });
+        }
+
+        function openStarModal(item) {
+            currentModalContent = item.content;
+            starModalBadges.innerHTML = `
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-amber-300/20 text-amber-200 border border-amber-300/30">
+                    <span>${item.emoji}</span> ${escapeHTML(item.mood)}
+                </span>
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-white/10 text-slate-200 border border-white/15">
+                    <span>${item.wemoji || '☀️'}</span> ${escapeHTML(item.weather || '맑음')}
+                </span>
+            `;
+            starModalContent.textContent = `“${item.content}”`;
+            starModalDate.textContent = item.date;
+            starModal.classList.remove('hidden');
+            starModal.classList.add('flex');
+        }
+
+        function openRandomStar() {
+            if (diaries.length === 0) {
+                showToast('아직 밤하늘에 띄운 별이 없어요.', '🌠');
+                return;
+            }
+            const randomItem = diaries[Math.floor(Math.random() * diaries.length)];
+            openStarModal(randomItem);
+        }
+
+        function closeStarModal() {
+            starModal.classList.add('hidden');
+            starModal.classList.remove('flex');
+        }
+
+        // --- 6. 한 달별 감정 보관함 (월별 통계 & 드롭다운 동기화) ---
+        function updateMonthDropdowns() {
+            const currentYM = getYearMonth(new Date());
+            const ymSet = new Set([currentYM]);
+            diaries.forEach(item => {
+                if (item.yearMonth) ymSet.add(item.yearMonth);
+            });
+
+            const sortedMonths = Array.from(ymSet).sort().reverse();
+
+            // 1) 통계 드롭다운 업데이트
+            const prevStatsVal = monthSelector.value;
+            monthSelector.innerHTML = '';
+            sortedMonths.forEach(ym => {
+                const opt = document.createElement('option');
+                opt.value = ym;
+                opt.textContent = formatYearMonthLabel(ym);
+                monthSelector.appendChild(opt);
+            });
+            if (sortedMonths.includes(prevStatsVal)) {
+                monthSelector.value = prevStatsVal;
+            }
+
+            // 2) 리스트 달별 필터 업데이트
+            const prevListVal = listMonthFilter.value;
+            listMonthFilter.innerHTML = '<option value="ALL">전체 기간</option>';
+            sortedMonths.forEach(ym => {
+                const opt = document.createElement('option');
+                opt.value = ym;
+                opt.textContent = formatYearMonthLabel(ym);
+                listMonthFilter.appendChild(opt);
+            });
+            if (prevListVal === 'ALL' || sortedMonths.includes(prevListVal)) {
+                listMonthFilter.value = prevListVal;
+            }
+        }
+
+        function renderMonthlyArchive() {
+            updateMonthDropdowns();
+            const targetYM = monthSelector.value || getYearMonth(new Date());
+            const monthlyDiaries = diaries.filter(d => d.yearMonth === targetYM);
+
+            const counts = {};
+            ALL_MOODS.forEach(m => counts[m.mood] = 0);
+            monthlyDiaries.forEach(d => {
+                if (counts[d.mood] !== undefined) counts[d.mood]++;
+                else counts[d.mood] = 1;
+            });
+
+            monthlyMoodSummary.innerHTML = '';
+            ALL_MOODS.forEach(m => {
+                const count = counts[m.mood] || 0;
+                const isActive = count > 0;
+                const card = document.createElement('div');
+                card.className = `rounded-2xl p-3 border transition-all flex items-center justify-between ${
+                    isActive 
+                        ? 'bg-amber-300/15 border-amber-300/40 text-white shadow-sm' 
+                        : 'bg-white/5 border-white/10 text-slate-400 opacity-70'
+                }`;
+                card.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-base">${m.emoji}</span>
+                        <span class="text-xs font-medium truncate">${m.label}</span>
+                    </div>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full ${isActive ? 'bg-amber-300 text-slate-950' : 'bg-white/10 text-slate-300'}">
+                        ${count}
+                    </span>
+                `;
+                monthlyMoodSummary.appendChild(card);
+            });
+        }
+
+        // --- 7. 데이터 로드 및 저장 (LocalStorage) ---
+        function loadDiaries() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    diaries = JSON.parse(saved).map(item => ({
+                        ...item,
+                        yearMonth: item.yearMonth || getYearMonth(new Date(item.createdAt || Date.now())),
+                        weather: item.weather || '맑음',
+                        wemoji: item.wemoji || '☀️'
+                    }));
+                } else {
+                    diaries = [...SAMPLE_ENTRIES];
+                    saveDiaries();
+                }
+            } catch (e) {
+                console.error('일기 데이터를 불러오는 중 오류 발생:', e);
+                diaries = [];
+            }
+            renderDiaryStars();
+            renderMonthlyArchive();
+            renderDiaries();
+        }
+
+        function saveDiaries() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(diaries));
+            } catch (e) {
+                console.error('일기 데이터를 저장하는 중 오류 발생:', e);
+            }
+        }
+
+        // --- 8. 일기 리스트 렌더링 ---
+        function renderDiaries() {
+            const currentMoodFilter = filterMood.value;
+            const currentMonthFilter = listMonthFilter.value;
+
+            const filteredDiaries = diaries.filter(item => {
+                const matchMood = currentMoodFilter === 'ALL' || item.mood === currentMoodFilter;
+                const matchMonth = currentMonthFilter === 'ALL' || item.yearMonth === currentMonthFilter;
+                return matchMood && matchMonth;
+            });
+
+            totalCountBadge.textContent = filteredDiaries.length;
+            diaryList.innerHTML = '';
+
+            if (filteredDiaries.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            filteredDiaries.forEach((item) => {
+                const card = document.createElement('article');
+                card.className = 'fade-in group bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-5 sm:p-6 shadow-md hover:border-amber-200/35 transition-all';
+                
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-3.5 gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-300/20 text-amber-200 border border-amber-300/30">
+                                <span>${item.emoji}</span>
+                                <span>${escapeHTML(item.mood)}</span>
+                            </span>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-white/10 text-slate-200 border border-white/15">
+                                <span>${item.wemoji || '☀️'}</span>
+                                <span>${escapeHTML(item.weather || '맑음')}</span>
+                            </span>
+                            <time class="text-xs text-slate-400 font-normal">${escapeHTML(item.date)}</time>
+                        </div>
+                        
+                        <div class="flex items-center gap-1 opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
+                            <button type="button" data-action="copy" data-id="${item.id}" title="문장 복사하기" class="p-1.5 text-slate-300 hover:text-amber-200 hover:bg-white/10 rounded-lg transition-colors cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                            </button>
+                            <button type="button" data-action="delete" data-id="${item.id}" title="기록 삭제하기" class="p-1.5 text-slate-300 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <blockquote class="font-serif text-base sm:text-lg text-white leading-relaxed tracking-normal break-keep">
+                        “${escapeHTML(item.content)}”
+                    </blockquote>
+                `;
+
+                diaryList.appendChild(card);
+            });
+        }
+
+        // --- 9. 이벤트 리스너 등록 ---
+        weatherBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                weatherBtns.forEach(b => {
+                    b.classList.remove('active', 'border-amber-300/80', 'bg-amber-300/20', 'text-amber-100');
+                    b.classList.add('border-white/15', 'bg-white/5', 'text-slate-300');
+                });
+                btn.classList.remove('border-white/15', 'bg-white/5', 'text-slate-300');
+                btn.classList.add('active', 'border-amber-300/80', 'bg-amber-300/20', 'text-amber-100');
+
+                selectedWeather = {
+                    weather: btn.dataset.weather,
+                    wemoji: btn.dataset.wemoji
+                };
+            });
+        });
+
+        moodBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                moodBtns.forEach(b => {
+                    b.classList.remove('active', 'border-amber-300/80', 'bg-amber-300/25', 'text-amber-100');
+                    b.classList.add('border-white/15', 'bg-white/5', 'text-slate-300');
+                });
+                btn.classList.remove('border-white/15', 'bg-white/5', 'text-slate-300');
+                btn.classList.add('active', 'border-amber-300/80', 'bg-amber-300/25', 'text-amber-100');
+
+                selectedMood = {
+                    mood: btn.dataset.mood,
+                    emoji: btn.dataset.emoji
+                };
+            });
+        });
+
+        lineInput.addEventListener('input', () => {
+            const len = lineInput.value.length;
+            charCount.textContent = `${len} / 120`;
+            if (len >= 110) {
+                charCount.classList.add('text-amber-300');
+            } else {
+                charCount.classList.remove('text-amber-300');
+            }
+        });
+
+        // 폼 제출 -> 저장 후 밤하늘 전용 모드(SKY)로 전환!
+        diaryForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const text = lineInput.value.trim();
+
+            if (!text) {
+                showToast('오늘의 감동적인 한 줄을 먼저 입력해주세요.', '✍️');
+                lineInput.focus();
+                return;
+            }
+
+            const now = new Date();
+            const newEntry = {
+                id: 'diary-' + Date.now(),
+                date: formatKoreanDate(now),
+                yearMonth: getYearMonth(now),
+                mood: selectedMood.mood,
+                emoji: selectedMood.emoji,
+                weather: selectedWeather.weather,
+                wemoji: selectedWeather.wemoji,
+                content: text,
+                createdAt: Date.now()
+            };
+
+            diaries.unshift(newEntry);
+            saveDiaries();
+            
+            lineInput.value = '';
+            charCount.textContent = '0 / 120';
+            
+            renderMonthlyArchive();
+            renderDiaries();
+            
+            // 저장 완료 후 내가 띄운 별들만 반짝이는 밤하늘 화면으로 전환
+            switchView('SKY');
+            showToast('밤하늘에 새로운 별 하나가 떠올랐습니다.', '⭐');
+        });
+
+        diaryList.addEventListener('click', (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+
+            const action = btn.dataset.action;
+            const id = btn.dataset.id;
+            const targetItem = diaries.find(item => item.id === id);
+
+            if (action === 'copy' && targetItem) {
+                copyToClipboard(targetItem.content);
+            } else if (action === 'delete' && targetItem) {
+                pendingDeleteId = id;
+                deleteModal.classList.remove('hidden');
+                deleteModal.classList.add('flex');
+            }
+        });
+
+        cancelDeleteBtn.addEventListener('click', () => {
+            pendingDeleteId = null;
+            deleteModal.classList.add('hidden');
+            deleteModal.classList.remove('flex');
+        });
+
+        confirmDeleteBtn.addEventListener('click', () => {
+            if (pendingDeleteId) {
+                diaries = diaries.filter(item => item.id !== pendingDeleteId);
+                saveDiaries();
+                renderDiaryStars();
+                renderMonthlyArchive();
+                renderDiaries();
+                showToast('밤하늘의 별빛 기록이 지워졌습니다.', '🗑️');
+            }
+            pendingDeleteId = null;
+            deleteModal.classList.add('hidden');
+            deleteModal.classList.remove('flex');
+        });
+
+        closeStarModalBtn.addEventListener('click', closeStarModal);
+        starModal.addEventListener('click', (e) => {
+            if (e.target === starModal) closeStarModal();
+        });
+        starModalCopyBtn.addEventListener('click', () => {
+            if (currentModalContent) copyToClipboard(currentModalContent);
+        });
+
+        filterMood.addEventListener('change', renderDiaries);
+        listMonthFilter.addEventListener('change', renderDiaries);
+        monthSelector.addEventListener('change', renderMonthlyArchive);
+
+        // --- 10. 앱 초기화 ---
+        setHeaderDate();
+        renderAmbientStars();
+        loadDiaries();
+    </script>
+</body>
+</html>
